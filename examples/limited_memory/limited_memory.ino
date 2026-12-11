@@ -1,5 +1,6 @@
-#include <array.hpp>        // LightweightSTL library: https://github.com/BojanJurca/Lightweight-Standard-Template-Library-STL-for-Arduino
-#include <iostream.hpp>     // LightweightSTL library: https://github.com/BojanJurca/Lightweight-Standard-Template-Library-STL-for-Arduino
+#include <array.h>        // LightweightSTL library: https://github.com/BojanJurca/Lightweight-Standard-Template-Library-STL-for-Arduino
+#include <iostream.h>     // LightweightSTL library: https://github.com/BojanJurca/Lightweight-Standard-Template-Library-STL-for-Arduino
+using namespace lstd;
 #include <LightweightNeuralNetwork.hpp>
 
 
