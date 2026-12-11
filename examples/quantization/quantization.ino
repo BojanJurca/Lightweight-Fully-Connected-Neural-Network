@@ -1,5 +1,6 @@
-#include <array.hpp>
-#include <iostream.hpp>
+#include <array.h>
+#include <iostream.h>
+using namespace lstd;
 #include <LightweightNeuralNetwork.hpp>
 
 // 1️⃣ Suppose we have already trained neural network
