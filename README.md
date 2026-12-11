@@ -9,7 +9,7 @@ A minimalistic implementation of a fully connected neural network designed for *
 - ✅ Zero dynamic memory allocation (`malloc`/`new` free)  
 - ✅ Compatible with **AVR** (Uno, Mega), **ESP32**, standard C++ and more  
 - ✅ Train models on a computer, then deploy to Arduino  
-- ✅ Activation functions: **Sigmoid**, **Fast Sigmoid**, **Hard Sigmoid**, **Piecewise Quadratic Sigmoid**, **ReLU**, **Tanh**, **Fast Tanh**, **Piecewise Quadratic Tanh**   
+- ✅ Activation functions: **Sigmoid**, **Fast Sigmoid**, **ReLU**, **Tanh**, **Fast Tanh**   
 - ✅ Built‑in **softmax normalization** for output layers  
 - ✅ Flexible topology via **C++ variadic templates**  
 - ✅ Quantization
