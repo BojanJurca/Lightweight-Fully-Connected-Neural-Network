@@ -5,9 +5,10 @@
 
 // platform abstraction 
 #ifdef ARDUINO                  // Arduino build requires LightweightSTL library: https://github.com/BojanJurca/Lightweight-Standard-Template-Library-STL-for-Arduino
-    #include <array.hpp>        // LightweightSTL
-    #include <iostream.hpp>     // LightweightSTL
+    #include <array.h>        // LightweightSTL
+    #include <iostream.h>     // LightweightSTL
     #include <LightweightNeuralNetwork.hpp>
+    using namespace lstd;
     #define srand(X) randomSeed(X)
     #ifdef ARDUINO_ARCH_AVR     // Arduino AVR
         unsigned long time (void *p) { p = p; return millis (); } // introduce time function only for the purpose of srand (time (NULL)) would work on AVR boards as well
