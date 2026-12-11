@@ -1,9 +1,10 @@
 // ----- platform abstraction  -----
 
 #ifdef ARDUINO                  // Arduino build requires LightwaightSTL library: https://github.com/BojanJurca/Lightweight-Standard-Template-Library-STL-for-Arduino
-    #include <array.hpp>
-    #include <iostream.hpp>
+    #include <array.h>
+    #include <iostream.h>
     #include <LightweightNeuralNetwork.hpp>
+    using namespace lstd;
     #define srand(X) randomSeed(X)
     #ifdef ARDUINO_ARCH_AVR     // Arduino AVR
         unsigned long time (void *p) { p = p; return millis (); } // introduce time function only for the purpose of srand (time (NULL)) would work on AVR boards as well
@@ -227,207 +228,6 @@ void testFastSigmoid () {
     cout << "1000 x 4 inferences: " << endMillis - startMillis << " ms\n";
 }
 
-
-void testHardSigmoid () {
-
-    cout << "\n----- HardSigmoid training -----\n";
-    
-    //                   .--- the number inputs
-    //                   |      .--- the first layer activation function (Sigmoid, ReLU, Tanh, FastTanh)
-    //                   |      |     .--- the number of neurons in the first layer
-    //                   |      |     |                                            .--- output layer activation function (Sigmoid, ReLU, Tanh, FastTanh)
-    //                   |      |     |                                            |     .--- the number of neurons in the output layer = the number of outputs
-    //                   |      |             |                                    |     |
-    neuralNetworkLayer_t<2, HardSigmoid, 2, /* add more layers if needed */ HardSigmoid, 1> neuralNetwork;
-
-    // store the best training result
-    decltype (neuralNetwork) bestModel;
-
-/* training can last a while on Arduino, skip it for now and just load already trained model later ...
-
-    float lowestLoss = 1.0f / 0.0f;
-
-    // perform, say, 20 independent training runs starting from different random initializations, most of which will likely converge to different local minima
-    for (int t = 0; t < 20; t++) {
-        // perform, say, 10000 (= epoch) gradient descent iterations to reach a local minimum
-        for (long e = 0; e < 1000000; e++) {
-            float loss = 0.0f;
-            // backwardPropagation returns the output-layer error, computed as the
-            // difference between the expected and the predicted values.
-            // The error is calculated as: error = 1/2 sqrt ∑ (expected − predicted)².
-            // This value is provided only as informational feedback on the progress of training.
-            loss += neuralNetwork.backwardPropagation ({0, 0}, {0});
-            loss += neuralNetwork.backwardPropagation ({0, 1}, {1});
-            loss += neuralNetwork.backwardPropagation ({1, 0}, {1});
-            loss += neuralNetwork.backwardPropagation ({1, 1}, {0});
-            // keep track of the best model so far           
-            if (loss < lowestLoss) {
-                lowestLoss = loss;
-                bestModel = neuralNetwork;
-            } 
-            if (e % 1000 == 0)
-                cout << "   t = " << t << "   e = " << e << ", loss = " << loss << ", best = " << lowestLoss << endl; 
-        }
-        cout << "   t = " << t << ", best = " << lowestLoss << endl; 
-        // repeat training from different seeds
-        srand (static_cast<unsigned> (time (nullptr)));
-        neuralNetwork.randomize ();
-    }
-*/
-
-    cout << "the best model = {\n" << bestModel << "};\n";
-
-    bestModel =  {
-        // ----- layer inputs: 2, outputs (neurons): 2, activation: HardSigmoid -----
-        //    --- weights ---
-            -3.6181f, -3.6181f, 
-            5.0003f, 5.0004f, 
-        //    --- biases ---
-            4.7372f, -2.5002f, 
-        //    --- min: -3.6181, max: 5.0004 --- in case of quantization use at least Q<8>
-        // ----- layer inputs: 2, outputs (neurons): 1, activation: HardSigmoid -----
-        //    --- weights ---
-            6.9082f, 6.9071f, 
-        //    --- biases ---
-            -9.4078f
-        //    --- min: -9.4078, max: 6.9082 --- in case of quantization use at least Q<16>
-    };
-              
-    // restore the best model
-    neuralNetwork = bestModel;
-
-
-    cout << "\n----- HardSigmoid model test -----\n";
-
-    float output;
-    float error;
-    float loss = 0;
-
-    output = neuralNetwork.forwardPass ({0, 0}) [0];    error = pow (output - 0, 2) / 2;    loss += error;
-    cout << "0 xor 0 = " << output << endl;
-    output = neuralNetwork.forwardPass ({0, 1}) [0];    error = pow (output - 1, 2) / 2;    loss += error;
-    cout << "0 xor 1 = " << output << endl;
-    output = neuralNetwork.forwardPass ({1, 0}) [0];    error = pow (output - 1, 2) / 2;    loss += error;
-    cout << "1 xor 0 = " << output << endl;
-    output = neuralNetwork.forwardPass ({1, 1}) [0];    error = pow (output - 0, 2) / 2;    loss += error;
-    cout << "1 xor 1 = " << output << endl;
-    cout << "loss = " << loss << endl;
-
-
-    cout << "\n----- HardSigmoid inference -----\n";
-
-    // measure speed
-    unsigned long startMillis = millis ();
-    for (int i = 0; i < 1000; i++) {
-        neuralNetwork.forwardPass ({0, 0});
-        neuralNetwork.forwardPass ({0, 1});
-        neuralNetwork.forwardPass ({1, 0});
-        neuralNetwork.forwardPass ({1, 1});
-    }
-    unsigned long endMillis = millis ();
-    cout << "1000 x 4 inferences: " << endMillis - startMillis << " ms\n";
-}
-
-
-void testPQSigmoid () {
-
-    cout << "\n----- PQSigmoid training -----\n";
-    
-    //                   .--- the number inputs
-    //                   |      .--- the first layer activation function (Sigmoid, ReLU, Tanh, FastTanh)
-    //                   |      |     .--- the number of neurons in the first layer
-    //                   |      |     |                                        .--- output layer activation function (Sigmoid, ReLU, Tanh, FastTanh)
-    //                   |      |     |                                        |     .--- the number of neurons in the output layer = the number of outputs
-    //                   |      |     |                                        |     |
-    neuralNetworkLayer_t<2, PQSigmoid, 2, /* add more layers if needed */ PQSigmoid, 1> neuralNetwork;
-
-    // store the best training result
-    decltype (neuralNetwork) bestModel;
-
-/* training can last a while on Arduino, skip it for now and just load already trained model later ...
-
-    float lowestLoss = 1.0f / 0.0f;
-
-    // perform, say, 20 independent training runs starting from different random initializations, most of which will likely converge to different local minima
-    for (int t = 0; t < 20; t++) {
-        // perform, say, 10000 (= epoch) gradient descent iterations to reach a local minimum
-        for (long e = 0; e < 100000; e++) {
-            float loss = 0.0f;
-            // backwardPropagation returns the output-layer error, computed as the
-            // difference between the expected and the predicted values.
-            // The error is calculated as: error = 1/2 sqrt ∑ (expected − predicted)².
-            // This value is provided only as informational feedback on the progress of training.
-            loss += neuralNetwork.backwardPropagation ({0, 0}, {0});
-            loss += neuralNetwork.backwardPropagation ({0, 1}, {1});
-            loss += neuralNetwork.backwardPropagation ({1, 0}, {1});
-            loss += neuralNetwork.backwardPropagation ({1, 1}, {0});
-            // keep track of the best model so far           
-            if (loss < lowestLoss) {
-                lowestLoss = loss;
-                bestModel = neuralNetwork;
-            } 
-            if (e % 1000 == 0)
-                cout << "   t = " << t << "   e = " << e << ", loss = " << loss << ", best = " << lowestLoss << endl; 
-        }
-        cout << "   t = " << t << ", best = " << lowestLoss << endl; 
-        // repeat training from different seeds
-        srand (static_cast<unsigned> (time (nullptr)));
-        neuralNetwork.randomize ();
-    }
-*/
-
-    cout << "the best model = {\n" << bestModel << "};\n";
-
-    bestModel = {
-        // ----- layer inputs: 2, outputs (neurons): 2, activation: PQSigmoid -----
-        //    --- weights ---
-            -3.0894f, 3.1091f, 
-            -2.6812f, 2.6451f, 
-        //    --- biases ---
-            1.5478f, -1.4845f, 
-        //    --- min: -3.0894, max: 3.1091 --- in case of quantization use at least Q<4>
-        // ----- layer inputs: 2, outputs (neurons): 1, activation: PQSigmoid -----
-        //    --- weights ---
-            -3.9493f, 4.2528f, 
-        //    --- biases ---
-            1.8967f
-        //    --- min: -3.9493, max: 4.2528 --- in case of quantization use at least Q<8>
-    };
-      
-    // restore the best model
-    neuralNetwork = bestModel;
-
-
-    cout << "\n----- PQSigmoid model test -----\n";
-
-    float output;
-    float error;
-    float loss = 0;
-
-    output = neuralNetwork.forwardPass ({0, 0}) [0];    error = pow (output - 0, 2) / 2;    loss += error;
-    cout << "0 xor 0 = " << output << endl;
-    output = neuralNetwork.forwardPass ({0, 1}) [0];    error = pow (output - 1, 2) / 2;    loss += error;
-    cout << "0 xor 1 = " << output << endl;
-    output = neuralNetwork.forwardPass ({1, 0}) [0];    error = pow (output - 1, 2) / 2;    loss += error;
-    cout << "1 xor 0 = " << output << endl;
-    output = neuralNetwork.forwardPass ({1, 1}) [0];    error = pow (output - 0, 2) / 2;    loss += error;
-    cout << "1 xor 1 = " << output << endl;
-    cout << "loss = " << loss << endl;
-
-
-    cout << "\n----- PQSigmoid inference -----\n";
-
-    // measure speed
-    unsigned long startMillis = millis ();
-    for (int i = 0; i < 1000; i++) {
-        neuralNetwork.forwardPass ({0, 0});
-        neuralNetwork.forwardPass ({0, 1});
-        neuralNetwork.forwardPass ({1, 0});
-        neuralNetwork.forwardPass ({1, 1});
-    }
-    unsigned long endMillis = millis ();
-    cout << "1000 x 4 inferences: " << endMillis - startMillis << " ms\n";
-}
 
 
 void testReLU () {
@@ -734,108 +534,6 @@ void testFastTanh () {
 }
 
 
-void testPQTanh () {
-
-    cout << "\n----- PQTanh training -----\n";
-    
-    //                   .--- the number inputs
-    //                   |  .--- the first layer activation function (Sigmoid, ReLU, Tanh, FastTanh)
-    //                   |  |       .--- the number of neurons in the first layer
-    //                   |  |       |                                  .--- output layer activation function (Sigmoid, ReLU, Tanh, FastTanh)
-    //                   |  |       |                                  |       .--- the number of neurons in the output layer = the number of outputs
-    //                   |  |       |                                  |       |
-    neuralNetworkLayer_t<2, PQTanh, 2, /* add more layers if needed */ PQTanh, 1> neuralNetwork;
-
-    // store the best training result
-    decltype (neuralNetwork) bestModel;
-
-/* training can last a while on Arduino, skip it for now and just load already trained model later ...
-
-    float lowestLoss = 1.0f / 0.0f;
-
-    // perform, say, 20 independent training runs starting from different random initializations, most of which will likely converge to different local minima
-    for (int t = 0; t < 20; t++) {
-        // perform, say, 10000 (= epoch) gradient descent iterations to reach a local minimum
-        for (long e = 0; e < 100000; e++) {
-            float loss = 0.0f;
-            // backwardPropagation returns the output-layer error, computed as the
-            // difference between the expected and the predicted values.
-            // The error is calculated as: error = 1/2 sqrt ∑ (expected − predicted)².
-            // This value is provided only as informational feedback on the progress of training.
-            loss += neuralNetwork.backwardPropagation ({0, 0}, {0});
-            loss += neuralNetwork.backwardPropagation ({0, 1}, {1});
-            loss += neuralNetwork.backwardPropagation ({1, 0}, {1});
-            loss += neuralNetwork.backwardPropagation ({1, 1}, {0});
-            // keep track of the best model so far           
-            if (loss < lowestLoss) {
-                lowestLoss = loss;
-                bestModel = neuralNetwork;
-            } 
-            if (e % 1000 == 0)
-                cout << "   t = " << t << "   e = " << e << ", loss = " << loss << ", best = " << lowestLoss << endl; 
-        }
-        cout << "   t = " << t << ", best = " << lowestLoss << endl; 
-        // repeat training from different seeds
-        srand (static_cast<unsigned> (time (nullptr)));
-        neuralNetwork.randomize ();
-    }
-*/
-
-    cout << "the best model = {\n" << bestModel << "};\n";
-
-    bestModel = {
-        // ----- layer inputs: 2, outputs (neurons): 2, activation: PQTanh -----
-        //    --- weights ---
-            2.4828f, 2.2623f, 
-            -1.0830f, -1.0364f, 
-        //    --- biases ---
-            -0.7516f, 1.3891f, 
-        //    --- min: -1.0830, max: 2.4828 --- in case of quantization use at least Q<4>
-        // ----- layer inputs: 2, outputs (neurons): 1, activation: PQTanh -----
-        //    --- weights ---
-            2.1039f, 2.2532f, 
-        //    --- biases ---
-            -0.7589f
-        //    --- min: -0.7589, max: 2.2532 --- in case of quantization use at least Q<4>
-    };
-
-
-    // restore the best model
-    neuralNetwork = bestModel;
-
-
-    cout << "\n----- PQTanh model test -----\n";
-
-    float output;
-    float error;
-    float loss = 0;
-
-    output = neuralNetwork.forwardPass ({0, 0}) [0];    error = pow (output - 0, 2) / 2;    loss += error;
-    cout << "0 xor 0 = " << output << endl;
-    output = neuralNetwork.forwardPass ({0, 1}) [0];    error = pow (output - 1, 2) / 2;    loss += error;
-    cout << "0 xor 1 = " << output << endl;
-    output = neuralNetwork.forwardPass ({1, 0}) [0];    error = pow (output - 1, 2) / 2;    loss += error;
-    cout << "1 xor 0 = " << output << endl;
-    output = neuralNetwork.forwardPass ({1, 1}) [0];    error = pow (output - 0, 2) / 2;    loss += error;
-    cout << "1 xor 1 = " << output << endl;
-    cout << "loss = " << loss << endl;
-
-
-    cout << "\n----- PQTanh inference -----\n";
-
-    // measure speed
-    unsigned long startMillis = millis ();
-    for (int i = 0; i < 1000; i++) {
-        neuralNetwork.forwardPass ({0, 0});
-        neuralNetwork.forwardPass ({0, 1});
-        neuralNetwork.forwardPass ({1, 0});
-        neuralNetwork.forwardPass ({1, 1});
-    }
-    unsigned long endMillis = millis ();
-    cout << "1000 x 4 inferences: " << endMillis - startMillis << " ms\n";
-}
-
-
 void setup () {
     cinit ();
     cout << fixed << setprecision (4);
@@ -843,18 +541,13 @@ void setup () {
     testSigmoid ();
 
     testFastSigmoid ();
-    
-    testHardSigmoid ();
-    
-    testPQSigmoid ();
-    
+        
     testReLU ();
     
     testTanh ();
     
     testFastTanh ();
 
-    testPQTanh ();
 }
 
 void loop () {
