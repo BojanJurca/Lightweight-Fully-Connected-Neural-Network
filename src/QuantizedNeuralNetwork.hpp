@@ -7,7 +7,7 @@
     QuantizedNeuralNetwork provides post training quantization for LightweightNeuralNetwork 
     with user defined Quant quantization type for weights and biases.
 
-    Bojan Jurca, Aug 12, 2026
+    Bojan Jurca, Dec 25, 2026
 
 */
 
@@ -29,10 +29,14 @@
             static constexpr float __scale__ = 128.0f / N; // scale factor
         
         public:
+
+            static constexpr float inverse_scale = N / 128.0f;        
         
             int8_t raw;
     
-            __attribute__((always_inline)) inline Q () : raw (0) {}
+            __attribute__((always_inline)) inline Q () : raw (0) {
+                static_assert(N > 0 && (N & (N - 1)) == 0, "N must be a power of two");
+            }
     
             // conversion to int8_t raw 
             template<typename T>
@@ -52,18 +56,18 @@
             }
     
             template<typename T>
-            __attribute__((always_inline)) inline Quant& operator -= (T other) {
-                // Quant rhs {(Quant) other};
-                Quant q;
+            __attribute__((always_inline)) inline Q& operator -= (T other) {
+                // Q rhs {(Q) other};
+                Q q;
                 q = other;
                 raw -= q.raw;
                 return *this;
             }
 
             template<typename T>
-            __attribute__((always_inline)) inline Quant& operator += (T other) {
-                //Quant rhs {(Quant) other};
-                Quant q;
+            __attribute__((always_inline)) inline Q& operator += (T other) {
+                //Q rhs {(Q) other};
+                Q q;
                 q = other;
                 raw += q.raw;
                 return *this;
@@ -84,6 +88,12 @@
                 // instead of simply returning (float) raw / __scale__ which is slow
                 // we'll do it a faster way:
     
+                #if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__)
+                    static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__,"Little-endian architecture required");
+                #else
+                    #error "Cannot determine byte order"
+                #endif
+
                 int8_t value = raw;
                 uint16_t sign = value >> 7;
                 if (sign) {
@@ -98,7 +108,7 @@
                 else if ((uint8_t) value & 0b00100000) { exponent = (0b01111101 + log2 (N)) << 7; mantissa = (uint16_t) ((uint8_t) value & 0b00011111) << 2; } // value ∈ [32, 63]
                 else if ((uint8_t) value & 0b00010000) { exponent = (0b01111100 + log2 (N)) << 7; mantissa = (uint16_t) ((uint8_t) value & 0b00001111) << 3; } // value ∈ [16, 31]
                 else if ((uint8_t) value & 0b00001000) { exponent = (0b01111011 + log2 (N)) << 7; mantissa = (uint16_t) ((uint8_t) value & 0b00000111) << 4; } // value ∈ [8, 15]
-                else if ((uint8_t) value & 0b00000100) { exponent = (0b01111001 + log2 (N)) << 7; mantissa = (uint16_t) ((uint8_t) value & 0b00000011) << 5; } // value ∈ [4, 7]
+                else if ((uint8_t) value & 0b00000100) { exponent = (0b01111010 + log2 (N)) << 7; mantissa = (uint16_t) ((uint8_t) value & 0b00000011) << 5; } // value ∈ [4, 7]
                 else if ((uint8_t) value & 0b00000010) { exponent = (0b01111001 + log2 (N)) << 7; mantissa = (uint16_t) ((uint8_t) value & 0b00000001) << 6; } // value ∈ [2, 3]
                 else if ((uint8_t) value & 0b00000001) { exponent = (0b01111000 + log2 (N)) << 7; mantissa = 0; } // value = 1
                 else return 0; // value = 0
@@ -155,10 +165,17 @@
                     float neuron [neuronCount];
                     // neuron = af (w x input + bias)
                         for (size_t n = 0; n < neuronCount; n++) {
+                            /*
                             neuron [n] = bias [n];
                             for (size_t i = 0; i < inputCount; i++)
                                 neuron [n] += weight [n][i] * input [i];
                             neuron [n] = af<activationFunction> (neuron [n]);
+                            */
+                            // faster:
+                            float sum = static_cast<float> (bias [n].raw);
+                            for (size_t i = 0; i < inputCount; i++) 
+                                sum += static_cast<float> (weight [n][i].raw) * input [i];
+                            neuron [n] = af<activationFunction> (sum * Quant::inverse_scale);
                         }
 
                     // return what the next layer thinks about the neurons clculated here
@@ -250,10 +267,17 @@
 
                     // neuron = af (w x input + bias)
                         for (size_t n = 0; n < neuronCount; n++) {
+                            /*
                             neuron [n] = bias [n];
                             for (size_t i = 0; i < inputCount; i++)
                                 neuron [n] += weight [n][i] * input [i];
                             neuron [n] = af<activationFunction> (neuron [n]);
+                            */
+                            // faster:
+                            float sum = static_cast<float> (bias [n].raw);
+                            for (size_t i = 0; i < inputCount; i++) 
+                                sum += static_cast<float> (weight [n][i].raw) * input [i];
+                            neuron [n] = af<activationFunction> (sum * Quant::inverse_scale);                            
                         }
 
                     // start returning the result through all the previous layers

@@ -45,7 +45,7 @@
         using std::array;
         using std::ostream;
         using std::cout;
-        usng std::endl;
+        using std::endl;
     #endif
     #include <float.h>
 
